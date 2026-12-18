@@ -26,9 +26,9 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "@id": "https://robotmabel.github.io/#website", "url": "https://robotmabel.github.io/", "name": "MABEL", "alternateName": "MABEL Robot"}</script>
 <!-- seo:end -->
 
-<link href="assets/logo.svg?v=3" rel="icon" type="image/svg+xml"/>
-<link href="assets/favicon.png?v=3" rel="icon" sizes="32x32" type="image/png"/>
-<link href="assets/apple-touch-icon.png?v=3" rel="apple-touch-icon"/>
+<link href="assets/logo.svg?v=4" rel="icon" type="image/svg+xml"/>
+<link href="assets/favicon.png?v=4" rel="icon" sizes="32x32" type="image/png"/>
+<link href="assets/apple-touch-icon.png?v=4" rel="apple-touch-icon"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Limelight&amp;family=Bangers&amp;family=Jost:ital,wght@0,300..800;1,300..800&amp;family=Archivo:wght@900&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
@@ -52,12 +52,105 @@
 <link href="assets/overview.css?v=b668e3fa" rel="stylesheet"/>
 <link rel="stylesheet" href="assets/page-progress.css?v=fc22a843"/>
 <script src="assets/page-progress.js?v=4b9cfcb1" defer></script>
+<!-- The original 60 fps reveal settles into the live headline during its final hold. -->
+<style>
+  #brand-reveal {
+    position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; background: linear-gradient(#f4ecdd, #e9dcc5) center / 100% min(63vw, 73.125vh, 703.125px) no-repeat,
+                                linear-gradient(#f4ecdd 50%, #e9dcc5 50%);
+    cursor: pointer; isolation: isolate;
+  }
+  #brand-reveal video {
+    width: min(112vw, 130vh, 1250px); max-width: none; height: auto;
+    aspect-ratio: 16 / 9; flex: none; pointer-events: none;
+    mask-image: radial-gradient(ellipse 50% 50%, black 79%, transparent 100%);
+  }
+  /* Use the same paths as the animation, with the existing letter hover and shimmer. */
+  .hero-title { height: .95em; display: flex; align-items: center; }
+  .hero-title svg.line { width: 3.5em; max-width: 100%; overflow: visible; margin-top: -.11em; }
+  /* Keep the destination still while the film takes over the letter entrance. */
+  html.js #brand-reveal ~ #hero .hero-title .ch {
+    transition: none; animation: none; opacity: 1; transform: none; filter: none;
+    color: var(--ink); text-shadow: none;
+  }
+</style>
 </head>
 <body class="overview-page">
+<script>
+(() => {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const key = 'mabel:reveal:v1';
+  if (motion.matches || location.hash || document.referrer.startsWith(location.origin + '/website/') || !Element.prototype.animate ||
+      performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
+  try { if (sessionStorage.getItem(key)) return; } catch { /* Storage is optional. */ }
+
+  const cover = document.createElement('div');
+  cover.id = 'brand-reveal';
+  cover.setAttribute('aria-hidden', 'true');
+  const film = document.createElement('video');
+  film.muted = true;
+  film.playsInline = true;
+  film.src = 'assets/mabel-reveal.mp4';
+  cover.append(film);
+  document.body.prepend(cover);
+
+  const events = new AbortController();
+  const options = { signal: events.signal, passive: true };
+  let frame, travel;
+  let timer = setTimeout(finish, 1300); // Fail open on slow or blocked media.
+  function finish() {
+    events.abort();
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    travel?.cancel();
+    film.pause();
+    cover.remove();
+  }
+  for (const name of ['pointerdown', 'keydown', 'wheel', 'scroll', 'pagehide']) {
+    window.addEventListener(name, finish, options);
+  }
+  motion.addEventListener('change', finish, options);
+  film.addEventListener('error', finish, options);
+
+  function followFilm() {
+    if (film.currentTime < 1.66) {
+      frame = requestAnimationFrame(followFilm);
+      return;
+    }
+    const line = document.querySelector('.hero-title .line');
+    if (!line) return finish();
+    const word = line.getBoundingClientRect();
+    const box = film.getBoundingClientRect();
+    // The master centres a 1300px word on a 1920px canvas.
+    const x = (word.left + word.right - box.left - box.right) / 2;
+    const y = (word.top + word.bottom - box.top - box.bottom) / 2;
+    const scale = word.width / (box.width * 1300 / 1920);
+    const glide = { duration: 620, easing: 'cubic-bezier(.32,0,.12,1)', fill: 'both' };
+    const transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
+    film.animate([{ transform: 'none' }, { transform }], glide);
+    // The real title follows exactly the same track underneath the fading film.
+    travel = line.animate([
+      { transform: `translate3d(${-x}px,${-y}px,0) scale(${1 / scale})` },
+      { transform: 'none' }
+    ], glide);
+    cover.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 480, delay: 100, easing: 'ease-in-out', fill: 'both'
+    });
+    travel.onfinish = finish;
+  }
+  film.play().then(() => {
+    if (events.signal.aborted) return;
+    clearTimeout(timer);
+    timer = setTimeout(finish, 3100);
+    frame = requestAnimationFrame(followFilm);
+  }, finish);
+  try { sessionStorage.setItem(key, '1'); } catch {}
+})();
+</script>
 <div id="progress"></div>
 <!-- ─── NAV ─── -->
 <header class="nav" id="nav">
-<a class="nav-logo" href="index.html"><img alt="" class="nav-head" src="assets/head-icon.svg"/> MABEL</a>
+<a class="nav-logo" href="index.html"><img alt="" class="nav-head" src="assets/head-icon.svg?v=4"/> MABEL</a>
 <nav class="nav-links">
 <a class="on" href="index.html">Overview</a>
 <div class="nav-group"><button class="nav-grp-btn" data-href="hardware.html" type="button">Hardware<span class="nav-caret">▾</span></button><div class="nav-menu"><a href="hardware.html">Overview</a><a href="anatomy.html">Anatomy explorer</a><a href="hardware.html#model">In 3D</a><a href="hardware.html#hw-hands">Hands</a><a href="hardware.html#hw-arms">Arms</a><a href="hardware.html#hw-base">Base</a><a href="hardware.html#hw-lift">Lift</a><a href="hardware.html#hw-body">Body &amp; head</a><a href="hardware.html#hw-sensors">Sensors</a><a href="hardware.html#hw-electronics">Electronics</a></div></div>
@@ -97,7 +190,12 @@
 <div class="hero-home-inner">
 <span class="eyebrow hero-eyebrow">Mobile Bimanual Robot · Open Platform</span>
 <h1 aria-label="MABEL" class="display-xl hero-title">
-<span aria-hidden="true" class="line"><span class="ch">M</span><span class="ch">A</span><span class="ch">B</span><span class="ch">E</span><span class="ch">L</span></span>
+<svg class="line" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="5.666666666666666 -1487 7394.013333333333 1531"><g transform="scale(1,-1)" fill="currentColor">
+  <g class="ch"><path transform="translate(0.000,0)" d="M14 35Q19 66 33.0 92.0Q47 118 53.5 131.0Q60 144 67 160L105 248L516 1479L958 625L1387 1479L1900 0H1363L1115 764L731 -36L327 684L187 247Q154 174 140.0 123.0Q126 72 117 44Q97 -19 51 -15Q32 -13 22.0 2.0Q12 17 14 35Z"/></g>
+  <g class="ch"><path transform="translate(2004.920,0)" d="M427 178Q244 178 177 181L148 112Q135 83 124 51Q101 -11 60 -11Q41 -11 29.0 1.0Q17 13 17 26Q17 48 36 75Q66 117 95 185Q9 193 9.0 235.0Q9 277 58 277Q88 277 128 267L627 1479L1311 0H790L707 178ZM209 259Q305 251 381 251H674L424 790Z"/></g>
+  <g class="ch"><path transform="translate(3441.840,0)" d="M177 1415Q447 1415 606.5 1415.0Q766 1415 800 1414Q948 1407 1009.0 1379.5Q1070 1352 1106 1318Q1183 1242 1183 1134Q1183 1027 1108 946Q1085 921 1055 903Q1218 873 1322 766Q1435 650 1435 483Q1435 313 1330 190Q1183 20 876 4Q798 0 722 0H177ZM833 923 884 917H900Q979 917 1037 975Q1099 1037 1099 1127Q1099 1237 1004 1296Q956 1326 908.5 1331.5Q861 1337 834 1339Q778 1343 687 1343V74H798Q968 74 1075 116Q1203 160 1278 258Q1349 351 1349.0 453.0Q1349 555 1319.0 625.0Q1289 695 1232 744Q1116 845 909 845L840 839Q808 839 793.0 852.0Q778 865 778 882Q778 923 833 923Z"/></g>
+  <g class="ch"><path transform="translate(5026.760,0)" d="M1054 86Q1105 86 1105 46Q1105 28 1083.0 14.0Q1061 0 1007 0H160V1415Q554 1415 948 1415L1030 1418Q1105 1418 1105 1374Q1105 1357 1092.5 1342.5Q1080 1328 1064 1328Q1038 1328 1009 1334Q966 1343 891 1343H670V1038H852Q852 1038 975 1043Q997 1043 1012.5 1032.5Q1028 1022 1028 1003Q1028 961 972 961L929 962Q896 965 874 965H670V73H891Q965 73 996 79Q1033 86 1054 86Z"/></g>
+  <g class="ch"><path transform="translate(6304.680,0)" d="M1034 91Q1087 91 1087 46Q1087 28 1065.5 14.0Q1044 0 989 0H177V1415H687V66H874Q937 66 982.5 78.5Q1028 91 1034 91Z"/></g></g></svg>
 </h1>
 <p class="hero-sub"><span class="rot">Designed for home automation.</span></p>
 <p class="hero-tag" style="margin-top:28px;">56 functional DOF. Two 17-DOF hands, a holonomic base, and an $8,056 parts subtotal. Open hardware and software.</p>
@@ -399,5 +497,5 @@
      auth at control.<domain>) — no client-side gate needed. The SIM twin is an
      open demo whose planes can only reach the token-gated simulation relay. -->
 <script src="assets/inline-svg.js"></script>
-<dialog aria-labelledby="submissionTitle" class="ov-submission" id="submissionDialog"><div class="ov-submission-head"><h2 id="submissionTitle">MABEL · Video submission</h2><button aria-label="Close video" class="film-close" type="button">✕</button></div><video loop aria-label="MABEL final video submission" controls="" data-submission-poster="assets/overview/submission-final-v3.jpg" playsinline="" preload="none" src="assets/overview/submission-final-v3-web.mp4" webkit-playsinline=""></video><div class="ov-submission-foot"><p id="submissionStatus" role="status">Press play to watch the final submission with sound.</p><button class="btn" id="submissionStart" type="button">▶ Start video</button><a href="assets/overview/submission-final-v3-web.mp4" rel="noopener" target="_blank">Open video ↗</a></div></dialog><nav aria-label="Page progress" class="ov-scroll-rail"><a aria-label="Front page" href="#hero" title="Front page"><span>Front page</span></a><a aria-label="Abstract" href="#story" title="Abstract"><span>Abstract</span></a><a aria-label="Real robot photos" href="#home" title="Real robot photos"><span>Real robot photos</span></a><a aria-label="State-of-the-art robots" href="#paper" title="State-of-the-art robots"><span>State-of-the-art robots</span></a><a aria-label="Hardware design" href="#anatomy" title="Hardware design"><span>Hardware design</span></a><a aria-label="Teleoperation" href="#demo" title="Teleoperation"><span>Teleoperation</span></a><a aria-label="Simulation" href="#play" title="Simulation"><span>Simulation</span></a><a aria-label="Control stack" href="#architecture" title="Control stack"><span>Control stack</span></a><a aria-label="Learning" href="#learning" title="Learning"><span>Learning</span></a><a aria-label="Paper and citation" href="#cite" title="Paper and citation"><span>Paper and citation</span></a><output aria-label="Page progress" id="pageProgress">0%</output></nav><script src="assets/overview.js?v=c87400c1"></script><script defer="True" src="assets/demo-gallery.js?v=97763c9d"></script><script defer="" src="assets/robot-gallery.js?v=ff7cf5c1"></script><script defer="True" src="assets/overview-scenes.js?v=fcf10a1e"></script></body>
+<dialog aria-labelledby="submissionTitle" class="ov-submission" id="submissionDialog"><div class="ov-submission-head"><h2 id="submissionTitle">MABEL · Video submission</h2><button aria-label="Close video" class="film-close" type="button">✕</button></div><video loop aria-label="MABEL final video submission" controls="" data-submission-poster="assets/overview/submission-final-v3.jpg" playsinline="" preload="none" src="assets/overview/submission-final-v3-web.mp4" webkit-playsinline=""></video><div class="ov-submission-foot"><p id="submissionStatus" role="status">Press play to watch the final submission with sound.</p><button class="btn" id="submissionStart" type="button">▶ Start video</button><a href="assets/overview/submission-final-v3-web.mp4" rel="noopener" target="_blank">Open video ↗</a></div></dialog><nav aria-label="Page progress" class="ov-scroll-rail"><a aria-label="Front page" href="#hero" title="Front page"><span>Front page</span></a><a aria-label="Abstract" href="#story" title="Abstract"><span>Abstract</span></a><a aria-label="Real robot photos" href="#home" title="Real robot photos"><span>Real robot photos</span></a><a aria-label="State-of-the-art robots" href="#paper" title="State-of-the-art robots"><span>State-of-the-art robots</span></a><a aria-label="Hardware design" href="#anatomy" title="Hardware design"><span>Hardware design</span></a><a aria-label="Teleoperation" href="#demo" title="Teleoperation"><span>Teleoperation</span></a><a aria-label="Simulation" href="#play" title="Simulation"><span>Simulation</span></a><a aria-label="Control stack" href="#architecture" title="Control stack"><span>Control stack</span></a><a aria-label="Learning" href="#learning" title="Learning"><span>Learning</span></a><a aria-label="Paper and citation" href="#cite" title="Paper and citation"><span>Paper and citation</span></a><output aria-label="Page progress" id="pageProgress">0%</output></nav><script src="assets/overview.js?v=c87400c1"></script><script defer="True" src="assets/demo-gallery.js?v=97763c9d"></script><script defer="" src="assets/robot-gallery.js?v=ff7cf5c1"></script><script defer="True" src="assets/overview-scenes.js?v=a2e6aef6"></script></body>
 </html>

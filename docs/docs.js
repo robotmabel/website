@@ -47,7 +47,7 @@ const NAV = [
 
   side.innerHTML = `
     <a class="brand" href="../index.html">
-      <img src="../assets/logo.svg" alt="" />
+      <img src="../assets/logo.svg?v=4" alt="" />
       <span><b>MABEL</b><i>Replication docs</i></span>
     </a>
     <div class="prog" title="chapter ${pos} of ${NAV.length}">
