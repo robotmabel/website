@@ -56,19 +56,24 @@
 <style>
   #brand-reveal {
     position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; background: linear-gradient(#f4ecdd, #e9dcc5) center / 100% min(63vw, 73.125vh, 703.125px) no-repeat,
-                                linear-gradient(#f4ecdd 50%, #e9dcc5 50%);
-    cursor: pointer; isolation: isolate;
+    overflow: hidden; cursor: pointer; isolation: isolate;
   }
+  #brand-reveal .ground {
+    position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(#f4ecdd, #e9dcc5) center / 100% min(63vw, 73.125vh, 703.125px) no-repeat,
+                                linear-gradient(#f4ecdd 50%, #e9dcc5 50%);
+  }
+  #brand-reveal svg { position: absolute; overflow: visible; }
   #brand-reveal video {
     width: min(112vw, 130vh, 1250px); max-width: none; height: auto;
-    aspect-ratio: 16 / 9; flex: none; pointer-events: none;
+    aspect-ratio: 16 / 9; flex: none; pointer-events: none; z-index: 1;
     mask-image: radial-gradient(ellipse 50% 50%, black 79%, transparent 100%);
   }
   /* Use the same paths as the animation, with the existing letter hover and shimmer. */
   .hero-title { height: .95em; display: flex; align-items: center; }
   .hero-title svg.line { width: 3.5em; max-width: 100%; overflow: visible; margin-top: -.11em; }
-  /* Keep the destination still while the film takes over the letter entrance. */
+  /* The animated copy covers the live wordmark until they coincide. */
+  #brand-reveal ~ #hero .hero-title .line { visibility: hidden; }
   html.js #brand-reveal ~ #hero .hero-title .ch {
     transition: none; animation: none; opacity: 1; transform: none; filter: none;
     color: var(--ink); text-shadow: none;
@@ -91,18 +96,19 @@
   film.muted = true;
   film.playsInline = true;
   film.src = 'assets/mabel-reveal.mp4';
-  cover.append(film);
+  const ground = document.createElement('div');
+  ground.className = 'ground';
+  cover.append(ground, film);
   document.body.prepend(cover);
 
   const events = new AbortController();
   const options = { signal: events.signal, passive: true };
-  let frame, travel;
+  let frame;
   let timer = setTimeout(finish, 1300); // Fail open on slow or blocked media.
   function finish() {
     events.abort();
     clearTimeout(timer);
     cancelAnimationFrame(frame);
-    travel?.cancel();
     film.pause();
     cover.remove();
   }
@@ -113,7 +119,7 @@
   film.addEventListener('error', finish, options);
 
   function followFilm() {
-    if (film.currentTime < 1.66) {
+    if (film.currentTime < 1.60) {
       frame = requestAnimationFrame(followFilm);
       return;
     }
@@ -125,16 +131,21 @@
     const x = (word.left + word.right - box.left - box.right) / 2;
     const y = (word.top + word.bottom - box.top - box.bottom) / 2;
     const scale = word.width / (box.width * 1300 / 1920);
-    const glide = { duration: 620, easing: 'cubic-bezier(.32,0,.12,1)', fill: 'both' };
-    const transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-    film.animate([{ transform: 'none' }, { transform }], glide);
-    // The real title follows exactly the same track underneath the fading film.
-    travel = line.animate([
-      { transform: `translate3d(${-x}px,${-y}px,0) scale(${1 / scale})` },
-      { transform: 'none' }
-    ], glide);
-    cover.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 480, delay: 100, easing: 'ease-in-out', fill: 'both'
+    // Crossfade while the word is still. Moving two layers independently
+    // can put the movie a frame behind the lettering on mobile WebKit.
+    const mark = line.cloneNode(true);
+    Object.assign(mark.style, {
+      left: word.left + 'px', top: word.top + 'px',
+      width: word.width + 'px', height: word.height + 'px'
+    });
+    cover.append(mark);
+    film.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'both' });
+    const travel = mark.animate([
+      { transform: `translate3d(${-x}px,${-y}px,0) scale(${1 / scale})`, color: '#f59a42' },
+      { transform: 'none', color: getComputedStyle(line).color }
+    ], { duration: 620, delay: 110, easing: 'cubic-bezier(.32,0,.12,1)', fill: 'both' });
+    ground.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 510, delay: 190, easing: 'ease-in-out', fill: 'both'
     });
     travel.onfinish = finish;
   }
